@@ -1,0 +1,6 @@
+@EVCharge.Api_HostAddress = http://localhost:5183
+
+GET {{EVCharge.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
