@@ -1,32 +1,60 @@
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
-  Text,
-  type TextInputInstance,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from '@/components/button';
 import { EVChargeLogo } from '@/components/ev-charge-logo';
 import { IconTextField } from '@/components/icon-text-field';
+import { ThemedText } from '@/components/themed-text';
+import { isEmail } from '@/constants/validation';
+import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { errorMessage } from '@/lib/api/client';
 
 export default function LoginScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const passwordRef = useRef<TextInputInstance>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  // Errors appear after the first attempt, not while the user is still typing.
+  const [submitted, setSubmitted] = useState(false);
+  const { login } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
 
-  // TODO: authenticate against the backend once it has a login endpoint.
-  const handleLogin = () => router.replace('/home');
+  const emailError = !email.trim()
+    ? 'E-posta adresinizi girin.'
+    : !isEmail(email)
+      ? 'Geçerli bir e-posta adresi girin.'
+      : null;
+  const passwordError = password ? null : 'Şifrenizi girin.';
+
+  const handleLogin = async () => {
+    setSubmitted(true);
+    if (emailError || passwordError || busy) return;
+    setBusy(true);
+    setServerError(null);
+    try {
+      await login(email, password);
+      router.replace('/stations');
+    } catch (error) {
+      setServerError(errorMessage(error));
+      setBusy(false);
+    }
+  };
 
   return (
     <KeyboardAvoidingView
-      behavior="padding"
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={[styles.screen, { backgroundColor: theme.surface }]}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -38,61 +66,89 @@ export default function LoginScreen() {
           <EVChargeLogo />
 
           <View style={styles.heading}>
-            <Text style={[styles.eyebrow, { color: theme.primary }]}>
-              ELEKTRİKLİ SÜRÜŞÜNÜZÜN YENİ DURAĞI
-            </Text>
-            <Text role="heading" style={[styles.title, { color: theme.onSurface }]}>
+            <ThemedText type="displayLg" role="heading" style={styles.center}>
               Tekrar hoş geldiniz
-            </Text>
-            <Text style={[styles.body, { color: theme.onSurfaceVariant }]}>
+            </ThemedText>
+            <ThemedText themeColor="onSurfaceVariant" style={styles.center}>
               Yakınınızdaki istasyonu kolayca keşfedin.
-            </Text>
+            </ThemedText>
           </View>
 
           <View style={styles.form}>
             <IconTextField
               label="E-posta"
-              icon={{ ios: 'envelope', android: 'mail', web: 'mail' }}
+              icon="mail"
+              value={email}
+              onChangeText={setEmail}
+              error={submitted ? emailError : null}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="email"
+              textContentType="emailAddress"
               returnKeyType="next"
               submitBehavior="submit"
               onSubmitEditing={() => passwordRef.current?.focus()}
             />
-            <IconTextField
-              ref={passwordRef}
-              label="Şifre"
-              icon={{ ios: 'lock', android: 'lock', web: 'lock' }}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="current-password"
-              returnKeyType="go"
-              onSubmitEditing={handleLogin}
-            />
-            <Pressable
-              role="button"
-              onPress={handleLogin}
-              style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
-              <Text style={styles.buttonLabel}>Giriş Yap</Text>
-              <SymbolView
-                name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-                size={20}
-                tintColor="#FFFFFF"
+            <View style={styles.passwordGroup}>
+              <IconTextField
+                ref={passwordRef}
+                label="Şifre"
+                icon="lock"
+                value={password}
+                onChangeText={setPassword}
+                error={submitted ? passwordError : null}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete="current-password"
+                textContentType="password"
+                returnKeyType="go"
+                onSubmitEditing={handleLogin}
               />
-            </Pressable>
+              <ThemedText
+                type="labelMd"
+                themeColor="primary"
+                role="link"
+                onPress={() => router.push('/forgot-password')}
+                style={styles.forgot}>
+                Şifremi unuttum
+              </ThemedText>
+            </View>
+            {serverError && (
+              <ThemedText type="bodySm" themeColor="danger" role="alert">
+                {serverError}
+              </ThemedText>
+            )}
+            <Button
+              label={busy ? 'Giriş yapılıyor…' : 'Giriş yap'}
+              disabled={busy}
+              onPress={handleLogin}
+            />
           </View>
 
           <View style={styles.footer}>
-            {/* TODO: link "Kayıt olun" to the sign-up screen once it exists. */}
-            <Text style={[styles.body, { color: theme.onSurfaceVariant }]}>
+            <ThemedText themeColor="onSurfaceVariant" style={styles.center}>
               Hesabınız yok mu?{' '}
-              <Text style={[styles.signUp, { color: theme.primary }]}>Kayıt olun</Text>
-            </Text>
-            <Text style={[styles.legal, { color: theme.onSurfaceVariant }]}>
-              Devam ederek kullanım koşullarımızı kabul etmiş olursunuz.
-            </Text>
+              <ThemedText
+                type="labelLg"
+                themeColor="primary"
+                role="link"
+                onPress={() => router.push('/register')}>
+                Kayıt olun
+              </ThemedText>
+            </ThemedText>
+            <ThemedText type="bodySm" themeColor="onSurfaceVariant" style={styles.center}>
+              Devam ederek{' '}
+              <ThemedText
+                type="bodySm"
+                themeColor="primary"
+                role="link"
+                onPress={() => router.push('/agreements')}
+                style={styles.legalLink}>
+                kullanım koşullarımızı
+              </ThemedText>{' '}
+              kabul etmiş olursunuz.
+            </ThemedText>
           </View>
         </View>
       </ScrollView>
@@ -111,74 +167,35 @@ const styles = StyleSheet.create({
   },
   content: {
     width: '100%',
-    maxWidth: 384,
+    maxWidth: 400,
     alignSelf: 'center',
     alignItems: 'center',
-    gap: 24,
+    gap: 28,
   },
   heading: {
     alignItems: 'center',
     gap: 8,
   },
-  eyebrow: {
-    fontFamily: 'Lato_700Bold',
-    fontSize: 11,
-    lineHeight: 14,
-    letterSpacing: 1.1,
-    textAlign: 'center',
-  },
-  title: {
-    fontFamily: 'Poppins_700Bold',
-    fontSize: 28,
-    lineHeight: 34,
-    letterSpacing: -0.5,
-    textAlign: 'center',
-  },
-  body: {
-    fontFamily: 'Lato_400Regular',
-    fontSize: 14,
-    lineHeight: 20,
+  center: {
     textAlign: 'center',
   },
   form: {
     alignSelf: 'stretch',
     gap: 16,
   },
-  button: {
-    marginTop: 8,
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    borderRadius: 16,
-    backgroundColor: '#B6132F',
-    backgroundImage: 'linear-gradient(to right, #B6132F, #D93245)',
-    boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
+  passwordGroup: {
+    gap: 10,
   },
-  buttonPressed: {
-    opacity: 0.95,
-    transform: [{ scale: 0.99 }],
-  },
-  buttonLabel: {
-    fontFamily: 'Lato_700Bold',
-    fontSize: 15,
-    lineHeight: 20,
-    color: '#FFFFFF',
+  forgot: {
+    alignSelf: 'flex-end',
+    paddingVertical: 4,
   },
   footer: {
     alignItems: 'center',
-    gap: 16,
+    gap: 14,
   },
-  signUp: {
+  legalLink: {
     fontFamily: 'Lato_700Bold',
-    fontSize: 13,
-  },
-  legal: {
-    fontFamily: 'Lato_400Regular',
-    fontSize: 12,
-    lineHeight: 16,
-    textAlign: 'center',
+    textDecorationLine: 'underline',
   },
 });

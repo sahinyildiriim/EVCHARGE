@@ -1,0 +1,277 @@
+<!DOCTYPE html><html lang="tr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Randevularım — EVCharge</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand-coral': '#D93245',
+        'brand-orange': '#FD651E',
+        'brand-peach': '#FFEDE7',
+        'brand-peach-soft': '#FCF2EB',
+        'brand-rose-soft': '#FFEDEC',
+        'brand-violet': '#702DDC',
+        'light-primary': '#B6132F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D93245',
+        'light-on-primary-container': '#FFFAFF',
+        'light-secondary': '#A73A00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FD651E',
+        'light-on-secondary-container': '#571A00',
+        'light-tertiary': '#702DDC',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#8A4DF7',
+        'light-on-tertiary-container': '#FFFBFA',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FFF8F5',
+        'light-on-background': '#1F1B17',
+        'light-surface': '#FFF8F5',
+        'light-surface-dim': '#E2D8D2',
+        'light-surface-bright': '#FFF8F5',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FCF2EB',
+        'light-surface-container': '#F6ECE6',
+        'light-surface-container-high': '#F0E6E0',
+        'light-surface-container-highest': '#EAE1DA',
+        'light-on-surface': '#1F1B17',
+        'light-surface-variant': '#FFDAD9',
+        'light-on-surface-variant': '#5B4040',
+        'light-outline': '#8F6F6F',
+        'light-outline-variant': '#E3BEBD',
+        'light-inverse-surface': '#342F2B',
+        'light-inverse-on-surface': '#F9EFE8',
+        'light-inverse-primary': '#FFB3B3',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#FFB3B3',
+        'dark-on-primary': '#680014',
+        'dark-primary-container': '#D93245',
+        'dark-on-primary-container': '#FFFAFF',
+        'dark-secondary': '#FFB599',
+        'dark-on-secondary': '#5A1C00',
+        'dark-secondary-container': '#F66018',
+        'dark-on-secondary-container': '#320C00',
+        'dark-tertiary': '#D3BBFF',
+        'dark-on-tertiary': '#3F008D',
+        'dark-tertiary-container': '#8A4DF7',
+        'dark-on-tertiary-container': '#FFFBFA',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#17130F',
+        'dark-on-background': '#EAE1DA',
+        'dark-surface': '#17130F',
+        'dark-surface-dim': '#17130F',
+        'dark-surface-bright': '#3E3834',
+        'dark-surface-container-lowest': '#110D0A',
+        'dark-surface-container-low': '#1F1B17',
+        'dark-surface-container': '#231F1B',
+        'dark-surface-container-high': '#2E2925',
+        'dark-surface-container-highest': '#393430',
+        'dark-on-surface': '#EAE1DA',
+        'dark-surface-variant': '#5B4040',
+        'dark-on-surface-variant': '#E3BEBD',
+        'dark-outline': '#AA8988',
+        'dark-outline-variant': '#5B4040',
+        'dark-inverse-surface': '#EAE1DA',
+        'dark-inverse-on-surface': '#342F2B',
+        'dark-inverse-primary': '#BA1732',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '22px',
+        '2xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.8px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&amp;family=Lato:wght@400;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full bg-light-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Page Header -->
+    <header class="px-page-margin pt-section pb-gutter-lg flex items-start justify-between gap-gutter-md">
+      <div class="flex flex-col gap-gutter-xs">
+        <p class="font-label text-label-sm uppercase tracking-widest text-light-primary" data-design-text-token="label-sm">
+          PLANLARIN
+        </p>
+        <h1 class="font-headline text-display-lg-mobile text-light-on-surface" data-design-text-token="display-lg-mobile">
+          Randevularım
+        </h1>
+      </div>
+
+      <!-- COMPONENT: button-icon -->
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Takvim görünümü" class="inline-flex items-center justify-center w-11 h-11 rounded-md bg-brand-peach text-light-primary shrink-0 hover:bg-light-surface-variant transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>
+      </button>
+    </header>
+
+    <!-- Main Segmented Tabs + Empty States -->
+    <main class="flex-1 px-page-margin pb-28 flex flex-col">
+      <!-- COMPONENT: tabs-horizontal -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="w-full flex-1 flex flex-col">
+        <div role="tablist" aria-label="Randevu durumları" class="grid grid-cols-2 p-gutter-xs rounded-lg bg-brand-peach">
+          <button role="tab" id="tab-upcoming" aria-selected="true" aria-controls="panel-upcoming" tabindex="0" class="py-gutter-sm px-gutter-md rounded-md bg-light-surface-container-lowest text-light-primary shadow-sm transition-colors duration-state-change ease-state-change">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Yaklaşan</span>
+          </button>
+          <button role="tab" id="tab-past" aria-selected="false" aria-controls="panel-past" tabindex="-1" class="py-gutter-sm px-gutter-md rounded-md text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="font-label text-label-md" data-design-text-token="label-md">Geçmiş</span>
+          </button>
+        </div>
+
+        <!-- Upcoming Empty State Panel -->
+        <div role="tabpanel" id="panel-upcoming" aria-labelledby="tab-upcoming" tabindex="0" class="flex-1 flex flex-col items-center justify-center text-center gap-gutter-md py-section">
+          <div class="w-16 h-16 rounded-full bg-brand-peach flex items-center justify-center text-light-primary">
+            <span class="material-symbols-outlined text-[28px]" aria-hidden="true">calendar_month</span>
+          </div>
+          <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">
+            Henüz aktif randevunuz yok
+          </h2>
+          <p class="font-body text-body-md text-light-on-surface-variant max-w-xs text-pretty" data-design-text-token="body-md">
+            İstasyonları keşfederek ilk planınızı oluşturun.
+          </p>
+        </div>
+
+        <!-- Past Empty State Panel -->
+        <div role="tabpanel" id="panel-past" aria-labelledby="tab-past" tabindex="0" hidden class="flex-1 flex flex-col items-center justify-center text-center gap-gutter-md py-section">
+          <div class="w-16 h-16 rounded-full bg-brand-peach flex items-center justify-center text-light-primary">
+            <span class="material-symbols-outlined text-[28px]" aria-hidden="true">calendar_month</span>
+          </div>
+          <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">
+            Geçmiş randevu yok
+          </h2>
+          <p class="font-body text-body-md text-light-on-surface-variant max-w-xs text-pretty" data-design-text-token="body-md">
+            İstasyonları keşfederek ilk planınızı oluşturun.
+          </p>
+        </div>
+      </div>
+    </main>
+
+    <!-- Shared Floating Bottom Navigation -->
+    <nav aria-label="Ana menü" class="fixed bottom-gutter-lg left-gutter-lg right-gutter-lg z-30 bg-light-surface-container-lowest rounded-2xl border border-light-outline-variant/40 shadow-[0_10px_28px_rgba(31,27,23,0.12)] px-gutter-sm py-gutter-sm">
+      <ul class="grid grid-cols-5 items-end">
+        <li>
+          <a href="../istasyonlar/Istasyonlar.html" class="flex flex-col items-center gap-gutter-xs py-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">format_list_bulleted</span>
+            <span class="font-label text-body-sm" data-design-text-token="body-sm">İstasyonlar</span>
+          </a>
+        </li>
+        <li class="min-w-0">
+          <a href="../randevularim/Randevularim.html" aria-current="page" class="flex flex-col items-center gap-gutter-xs py-gutter-xs text-light-primary min-w-0">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">calendar_month</span>
+            <span class="font-label text-body-sm truncate max-w-full" data-design-text-token="body-sm">Randevular</span>
+          </a>
+        </li>
+        <li class="flex flex-col items-center">
+          <a href="../harita/Harita.html" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+            <span class="w-14 h-14 -mt-7 rounded-full bg-gradient-to-br from-brand-coral to-brand-orange text-light-on-primary shadow-lg border-4 border-light-surface-container-lowest flex items-center justify-center">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">map</span>
+            </span>
+            <span class="font-label text-body-sm" data-design-text-token="body-sm">Harita</span>
+          </a>
+        </li>
+        <li>
+          <a href="../araclarim/Araclarim.html" class="flex flex-col items-center gap-gutter-xs py-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">directions_car</span>
+            <span class="font-label text-body-sm" data-design-text-token="body-sm">Araçlar</span>
+          </a>
+        </li>
+        <li>
+          <a href="../profil/Profil.html" class="flex flex-col items-center gap-gutter-xs py-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+            <span class="font-label text-body-sm" data-design-text-token="body-sm">Profil</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    const tabs = document.querySelectorAll('[role="tab"]');
+    const panels = document.querySelectorAll('[role="tabpanel"]');
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        tabs.forEach((t) => {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.setAttribute('tabindex', selected ? '0' : '-1');
+          t.classList.toggle('bg-light-surface-container-lowest', selected);
+          t.classList.toggle('text-light-primary', selected);
+          t.classList.toggle('shadow-sm', selected);
+          t.classList.toggle('text-light-on-surface-variant', !selected);
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.id !== tab.getAttribute('aria-controls');
+        });
+      });
+    });
+  </script>
+
+
+</body></html>

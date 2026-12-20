@@ -5,6 +5,8 @@ import { Dimensions, StyleSheet, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { Colors } from '@/constants/theme';
+
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
 
@@ -33,7 +35,9 @@ export function AnimatedSplashOverlay() {
     },
   });
 
-  const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;
+  const image = (
+    <Image style={styles.splashImage} source={require('@/assets/images/evcharge-logo.png')} />
+  );
 
   return animate ? (
     <Animated.View
@@ -138,9 +142,14 @@ const styles = StyleSheet.create({
     height: 128,
     position: 'absolute',
   },
+  // Matches the native splash in app.json, so the hand-over is seamless.
+  splashImage: {
+    width: 200,
+    height: 200,
+  },
   splashOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
+    backgroundColor: Colors.light.surfaceLowest,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,

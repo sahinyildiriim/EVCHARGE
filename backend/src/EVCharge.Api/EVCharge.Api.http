@@ -1,0 +1,83 @@
+# Requests for trying the API from VS Code (REST Client) or Rider/Visual Studio.
+# Sign in first, then paste the accessToken into @token.
+
+@host = http://localhost:5183
+@token = paste-the-access-token-here
+
+### Sign up
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Deneme Sürücü",
+  "email": "deneme@example.com",
+  "password": "dogru-sifre-123",
+  "acceptTerms": true
+}
+
+### Sign in
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "deneme@example.com",
+  "password": "dogru-sifre-123"
+}
+
+### Exchange a refresh token for a new pair
+POST {{host}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "paste-the-refresh-token-here"
+}
+
+### Ask for a password reset code (it is written to the API's log)
+POST {{host}}/api/auth/forgot-password
+Content-Type: application/json
+
+{
+  "email": "deneme@example.com"
+}
+
+### Who am I
+GET {{host}}/api/me
+Authorization: Bearer {{token}}
+
+### Settings: change only some of them
+PATCH {{host}}/api/me/settings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "campaignEmails": true
+}
+
+### Stations near Taksim, nearest first, fast CCS2 only
+GET {{host}}/api/stations?latitude=41.0369&longitude=28.9850&radiusKm=10&connectorTypes=ccs2&minPowerKw=50
+Authorization: Bearer {{token}}
+
+### One station with its sockets
+GET {{host}}/api/stations/1
+Authorization: Bearer {{token}}
+
+### Favourite a station
+PUT {{host}}/api/stations/1/favorite
+Authorization: Bearer {{token}}
+
+### My vehicles
+GET {{host}}/api/vehicles
+Authorization: Bearer {{token}}
+
+### Add a vehicle
+POST {{host}}/api/vehicles
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Tesla Model 3",
+  "batteryKwh": 60,
+  "connectorTypes": ["ccs2", "type2"],
+  "maxAcKw": 11,
+  "maxDcKw": 170
+}
