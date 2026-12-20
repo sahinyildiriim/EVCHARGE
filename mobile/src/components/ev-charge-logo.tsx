@@ -1,9 +1,15 @@
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
+import { Colors } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
 export function EVChargeLogo() {
+  const theme = useTheme();
+
   return (
-    <View style={styles.badge}>
+    // The logo artwork has a white background, so it sits on a white disc in both modes.
+    <View style={[styles.badge, { borderColor: theme.outlineVariant }]}>
       <Image
         source={require('@/assets/images/evcharge-logo.png')}
         style={styles.image}
@@ -15,17 +21,17 @@ export function EVChargeLogo() {
 
 const styles = StyleSheet.create({
   badge: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    borderWidth: 8,
-    borderColor: '#FFEDE7',
-    backgroundColor: '#FFEDE7',
-    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
+    width: 112,
+    height: 112,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 56,
+    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.light.surfaceLowest,
+    overflow: 'hidden',
   },
   image: {
-    width: 144,
-    height: 144,
-    borderRadius: 72,
+    width: 104,
+    height: 104,
   },
 });
