@@ -33,7 +33,13 @@
           "imageWidth": 200
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Size en yakın şarj istasyonlarını göstermek ve yol tarifi çizmek için konumunuz kullanılır."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

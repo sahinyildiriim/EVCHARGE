@@ -37,16 +37,16 @@ public sealed class SessionsController(IChargingSessionService sessions) : Contr
     public async Task<IActionResult> Start(StartSessionRequest request, CancellationToken ct) =>
         StatusCode(StatusCodes.Status201Created, await sessions.StartAsync(User.GetUserId(), request, ct));
 
-    /// <summary>Stops charging and charges the card. A declined card leaves paymentStatus "failed".</summary>
+    /// <summary>Stops charging. The session is then "awaitingPayment" (or "paid" when nothing was used).</summary>
     [HttpPost("{id:int}/stop")]
     [ProducesResponseType<SessionDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public Task<SessionDto> Stop(int id, CancellationToken ct) => sessions.StopAsync(User.GetUserId(), id, ct);
 
-    /// <summary>Tries the payment of a completed session again, with another card if given.</summary>
+    /// <summary>Pays a stopped session with the chosen card. A declined card leaves paymentStatus "failed".</summary>
     [HttpPost("{id:int}/pay")]
     [ProducesResponseType<SessionDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public Task<SessionDto> Pay(int id, RetrySessionPaymentRequest request, CancellationToken ct) =>
-        sessions.RetryPaymentAsync(User.GetUserId(), id, request.CardId, ct);
+    public Task<SessionDto> Pay(int id, PaySessionRequest request, CancellationToken ct) =>
+        sessions.PayAsync(User.GetUserId(), id, request.CardId, ct);
 }

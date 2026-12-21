@@ -10,12 +10,22 @@ import { IconButton } from '@/components/icon-button';
 import { SegmentedControl } from '@/components/segmented-control';
 import { TabScreen } from '@/components/tab-screen';
 import { ThemedText } from '@/components/themed-text';
-import { openDirections } from '@/constants/directions';
 import { formatDateTime, formatTime, formatWeekday } from '@/constants/format';
 import { SOCKET_LABELS } from '@/constants/stations';
-import { stationHref, bookHref } from '@/constants/routes';
+import { chargingHref } from '@/constants/charging';
+import { stationHref, bookHref, directionsHref } from '@/constants/routes';
 import { Radius } from '@/constants/theme';
-import { isUpcoming, useAppointments, type Appointment } from '@/hooks/use-appointments';
+import {
+  arrivalWindow,
+  canStartCharging,
+  isUpcoming,
+  useAppointments,
+  type Appointment,
+} from '@/hooks/use-appointments';
+import { useAccount } from '@/hooks/use-account';
+import { useCharging } from '@/hooks/use-charging';
+import { useNow } from '@/hooks/use-now';
+import { useVehicles } from '@/hooks/use-vehicles';
 import { useStations } from '@/hooks/use-stations';
 import { useTheme } from '@/hooks/use-theme';
 import { useToast } from '@/hooks/use-toast';
@@ -33,6 +43,35 @@ export default function AppointmentsScreen() {
   const [tabId, setTabId] = useState<(typeof TABS)[number]['value']>('upcoming');
   const activeTab = TABS.find((tab) => tab.value === tabId) ?? TABS[0];
   const [cancelling, setCancelling] = useState<Appointment | null>(null);
+  const [starting, setStarting] = useState<Appointment | null>(null);
+  const [startingId, setStartingId] = useState<number | null>(null);
+  const { active, start } = useCharging();
+  const { defaultVehicleId } = useVehicles();
+  const { defaultCardId } = useAccount();
+  // Re-evaluated every half minute, so "Şarjı başlat" appears on time.
+  const now = useNow(30_000);
+
+  const startCharging = async (appointment: Appointment) => {
+    const vehicleId = appointment.vehicleId ?? defaultVehicleId;
+    if (vehicleId === null) {
+      showToast('Şarj için bir araç ekleyin.', { tone: 'warning' });
+      return;
+    }
+    setStartingId(appointment.id);
+    try {
+      const session = await start({
+        connectorId: appointment.connectorId,
+        vehicleId,
+        cardId: defaultCardId ?? undefined,
+      });
+      reload();
+      router.push(chargingHref(session.id));
+    } catch (e) {
+      showToast(errorMessage(e), { tone: 'warning' });
+    } finally {
+      setStartingId(null);
+    }
+  };
 
   const upcoming = tabId === 'upcoming';
   const shown = appointments
@@ -58,6 +97,10 @@ export default function AppointmentsScreen() {
         <AppointmentCard
           key={appointment.id}
           appointment={appointment}
+          now={now}
+          startable={!active && canStartCharging(appointment, now)}
+          starting={startingId === appointment.id}
+          onStart={() => setStarting(appointment)}
           onCancel={() => setCancelling(appointment)}
         />
       ))}
@@ -113,23 +156,56 @@ export default function AppointmentsScreen() {
         ]}
         onClose={() => setCancelling(null)}
       />
+
+      <ActionSheet
+        visible={starting !== null}
+        title="Şarj başlatılsın mı?"
+        message={
+          starting
+            ? `${starting.stationName} · ${SOCKET_LABELS[starting.socket]} · ${starting.vehicleName}\nAracınızın batarya kapasitesi kadar tutar varsayılan kartınızda bloke edilir; şarj bitince yalnızca kullandığınız tutar çekilir.`
+            : undefined
+        }
+        actions={[
+          {
+            label: 'Şarjı başlat',
+            icon: 'bolt',
+            onPress: () => starting && startCharging(starting),
+          },
+        ]}
+        onClose={() => setStarting(null)}
+      />
     </TabScreen>
   );
 }
 
 type AppointmentCardProps = {
   appointment: Appointment;
+  now: number;
+  /** Charging can start from this appointment now. */
+  startable: boolean;
+  starting: boolean;
+  onStart: () => void;
   onCancel: () => void;
 };
 
 const MONTHS = ['OCA', 'ŞUB', 'MAR', 'NİS', 'MAY', 'HAZ', 'TEM', 'AĞU', 'EYL', 'EKİ', 'KAS', 'ARA'];
 
-function AppointmentCard({ appointment, onCancel }: AppointmentCardProps) {
+function AppointmentCard({
+  appointment,
+  now,
+  startable,
+  starting,
+  onStart,
+  onCancel,
+}: AppointmentCardProps) {
   const theme = useTheme();
   const station = useStations().getStation(appointment.stationId);
   const upcoming = isUpcoming(appointment);
   const date = new Date(appointment.start);
   const end = new Date(appointment.start + appointment.duration * 60_000);
+  // Shown until the last moment charging can still start.
+  const arrivalTimes = arrivalWindow(appointment.start);
+  const arrival = appointment.status === 'confirmed' && now < arrivalTimes.until ? arrivalTimes : null;
   const status =
     appointment.status === 'cancelled'
       ? { label: 'İptal edildi', color: 'onSurfaceVariant' as const }
@@ -162,6 +238,11 @@ function AppointmentCard({ appointment, onCancel }: AppointmentCardProps) {
           <ThemedText themeColor="onSurfaceVariant">
             {formatWeekday(date)} · {formatTime(date)}–{formatTime(end)}
           </ThemedText>
+          {arrival && (
+            <ThemedText type="bodySm" themeColor="primary">
+              Varış: {formatTime(new Date(arrival.from))}–{formatTime(new Date(arrival.until))}
+            </ThemedText>
+          )}
           <ThemedText type="bodySm" themeColor="onSurfaceVariant" numberOfLines={1}>
             {appointment.vehicleName} · {SOCKET_LABELS[appointment.socket]} · {appointment.powerKw} kW
           </ThemedText>
@@ -171,6 +252,15 @@ function AppointmentCard({ appointment, onCancel }: AppointmentCardProps) {
         </ThemedText>
       </Pressable>
 
+      {startable && (
+        <Button
+          label={starting ? 'Başlatılıyor…' : 'Şarjı başlat'}
+          icon="bolt"
+          disabled={starting}
+          onPress={onStart}
+        />
+      )}
+
       <View style={styles.actions}>
         {upcoming ? (
           <>
@@ -179,7 +269,7 @@ function AppointmentCard({ appointment, onCancel }: AppointmentCardProps) {
               variant="tonal"
               label="Yol tarifi"
               icon="directions"
-              onPress={() => station && openDirections(station)}
+              onPress={() => station && router.push(directionsHref(station.id))}
               disabled={!station}
               style={styles.grow}
             />

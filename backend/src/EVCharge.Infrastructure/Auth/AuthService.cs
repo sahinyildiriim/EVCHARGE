@@ -46,7 +46,7 @@ public sealed class AuthService(
             UserName = emailAddress,
             Email = emailAddress,
             FullName = request.FullName.Trim(),
-            PhoneNumber = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
+            PhoneNumber = PhoneNumbers.Normalize(request.Phone),
             CreatedAt = now,
             TermsAcceptedAt = now,
         };

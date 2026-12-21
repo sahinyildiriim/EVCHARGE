@@ -120,6 +120,12 @@ public enum SessionPaymentStatus
 
     /// <summary>The card was declined; the driver can retry with another card.</summary>
     Failed,
+
+    /// <summary>
+    /// Ended and waiting for the driver to pay with a card of their choice. Left unpaid for
+    /// Booking:PaymentWindowMinutes, it is taken from the hold made at the start.
+    /// </summary>
+    AwaitingPayment,
 }
 
 /// <summary>A saved card. Only what the provider gives back is kept: never the number or the CVC.</summary>

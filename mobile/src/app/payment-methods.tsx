@@ -23,13 +23,15 @@ const groupDigits = (value: string) =>
     .slice(0, 16)
     .replace(/(\d{4})(?=\d)/g, '$1 ');
 
-/** iyzico's sandbox test card that always succeeds; works only against the sandbox API. */
-const SANDBOX_CARD = {
-  holder: 'TEST KULLANICI',
-  number: '5528790000000008',
-  expiry: '12/30',
-  cvc: '123',
-};
+/**
+ * iyzico's sandbox test cards, which the API's fake payment provider mimics too (development
+ * only): one that always pays, one declined for insufficient funds.
+ */
+const TEST_CARDS = [
+  { label: 'Test kartı · başarılı', number: '5528790000000008' },
+  { label: 'Test kartı · bakiye yetersiz', number: '4111111111111129' },
+];
+const TEST_CARD_DETAILS = { holder: 'TEST KULLANICI', expiry: '12/30', cvc: '123' };
 
 /** "0829" → "08/29" */
 const formatExpiry = (value: string) => {
@@ -215,22 +217,24 @@ function AddCardForm({ onCancel, onSave }: AddCardFormProps) {
       <ThemedText type="titleMd" themeColor="onSurface">
         Yeni kart
       </ThemedText>
-      {/* Development builds only: iyzico's sandbox card, so testing needs no real card. */}
-      {__DEV__ && (
-        <Button
-          size="sm"
-          variant="outline"
-          icon="credit_card"
-          label="Test kartını doldur (iyzico sandbox)"
-          onPress={() => {
-            setHolder(SANDBOX_CARD.holder);
-            setNumber(groupDigits(SANDBOX_CARD.number));
-            setExpiry(SANDBOX_CARD.expiry);
-            setCvc(SANDBOX_CARD.cvc);
-            setServerError(null);
-          }}
-        />
-      )}
+      {/* Development builds only: test cards, so trying payments needs no real card. */}
+      {__DEV__ &&
+        TEST_CARDS.map((card) => (
+          <Button
+            key={card.number}
+            size="sm"
+            variant="outline"
+            icon="credit_card"
+            label={card.label}
+            onPress={() => {
+              setHolder(TEST_CARD_DETAILS.holder);
+              setNumber(groupDigits(card.number));
+              setExpiry(TEST_CARD_DETAILS.expiry);
+              setCvc(TEST_CARD_DETAILS.cvc);
+              setServerError(null);
+            }}
+          />
+        ))}
       <IconTextField
         label="Kart üzerindeki isim"
         icon="person"

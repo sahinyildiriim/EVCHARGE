@@ -17,6 +17,9 @@ public sealed class BookingOptions
     /// <summary>No session this long after the start: the appointment is a no-show and the socket is freed.</summary>
     public int NoShowGraceMinutes { get; set; } = 15;
 
+    /// <summary>Whether a driver may charge without an appointment. Off: charging needs a booking.</summary>
+    public bool AllowWalkIn { get; set; }
+
     /// <summary>A session may start from an appointment this early.</summary>
     public int EarlyStartMinutes { get; set; } = 10;
 
@@ -32,6 +35,9 @@ public sealed class BookingOptions
 
     /// <summary>Sessions are stopped and billed after this long even if the battery is not full.</summary>
     public int MaxSessionHours { get; set; } = 12;
+
+    /// <summary>A session the driver has not paid this long after it ended is taken from the hold.</summary>
+    public int PaymentWindowMinutes { get; set; } = 30;
 
     /// <summary>Bookings and sessions use the local day of this time zone.</summary>
     public string TimeZone { get; set; } = "Europe/Istanbul";
@@ -134,9 +140,9 @@ public sealed record StartSessionRequest
     public int? CardId { get; init; }
 }
 
-public sealed record RetrySessionPaymentRequest
+public sealed record PaySessionRequest
 {
-    /// <summary>Another card to try; the default card when left out.</summary>
+    /// <summary>The card to pay with; the default card when left out.</summary>
     public int? CardId { get; init; }
 }
 
@@ -170,10 +176,14 @@ public interface IChargingSessionService
     /// <summary>Starts charging: from the driver's appointment on that connector, or as a walk-in if it is free.</summary>
     Task<SessionDto> StartAsync(Guid userId, StartSessionRequest request, CancellationToken ct);
 
-    /// <summary>Stops charging and charges the card for the energy.</summary>
+    /// <summary>Stops charging; the session then waits for the driver to pay (see <see cref="PayAsync"/>).</summary>
     Task<SessionDto> StopAsync(Guid userId, int sessionId, CancellationToken ct);
 
-    Task<SessionDto> RetryPaymentAsync(Guid userId, int sessionId, int? cardId, CancellationToken ct);
+    /// <summary>
+    /// Pays a completed session that is awaiting payment or whose payment failed: from the hold
+    /// when it is the card the charge started with, otherwise by charging the chosen card.
+    /// </summary>
+    Task<SessionDto> PayAsync(Guid userId, int sessionId, int? cardId, CancellationToken ct);
     Task<SessionDto> GetAsync(Guid userId, int sessionId, CancellationToken ct);
     Task<SessionDto?> GetActiveAsync(Guid userId, CancellationToken ct);
     Task<IReadOnlyList<SessionDto>> ListAsync(Guid userId, int page, int pageSize, CancellationToken ct);

@@ -51,6 +51,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("OpenChargeMap:MaxResults", "100");
         // Tests run the housekeeping themselves, at the moment they choose.
         builder.UseSetting("Booking:RunHousekeeping", "false");
+        // Most session tests start walk-ins; the rule that needs a booking has its own test.
+        builder.UseSetting("Booking:AllowWalkIn", "true");
 
         builder.ConfigureTestServices(services =>
         {

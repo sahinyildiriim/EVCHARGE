@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using EVCharge.Core.Common;
 
 namespace EVCharge.Core.Auth;
 
@@ -27,8 +28,8 @@ public sealed record RegisterRequest
         ErrorMessage = PasswordRules.LengthMessage)]
     public string Password { get; init; } = string.Empty;
 
-    [Phone(ErrorMessage = "Geçerli bir telefon numarası girin.")]
-    [StringLength(20, ErrorMessage = "Telefon numarası çok uzun.")]
+    [StringLength(20, ErrorMessage = PhoneNumbers.InvalidMessage)]
+    [TurkishPhone]
     public string? Phone { get; init; }
 
     /// <summary>The terms of use and the KVKK notice must be accepted to sign up.</summary>

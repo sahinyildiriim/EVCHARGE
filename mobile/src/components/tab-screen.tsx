@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChargingBanner } from '@/components/charging-banner';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -33,6 +34,7 @@ export function TabScreen({ title, subtitle, action, children }: TabScreenProps)
         </View>
         {action && <View style={styles.actions}>{action}</View>}
       </View>
+      <ChargingBanner />
       {children}
     </ScrollView>
   );

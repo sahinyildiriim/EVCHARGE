@@ -6,7 +6,7 @@ import { Button } from '@/components/button';
 import { IconTextField } from '@/components/icon-text-field';
 import { StackScreen } from '@/components/stack-screen';
 import { ThemedText } from '@/components/themed-text';
-import { isEmail } from '@/constants/validation';
+import { formatPhone, isEmail, isPhone } from '@/constants/validation';
 import { useAuth, useUser } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { useToast } from '@/hooks/use-toast';
@@ -19,11 +19,11 @@ export default function EditProfileScreen() {
   const showToast = useToast();
   const [name, setName] = useState(user.fullName);
   const [email, setEmail] = useState(user.email);
-  const [phone, setPhone] = useState(user.phone ?? '');
+  const [phone, setPhone] = useState(formatPhone(user.phone ?? ''));
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const valid = name.trim() !== '' && isEmail(email);
+  const valid = name.trim() !== '' && isEmail(email) && isPhone(phone);
 
   const save = async () => {
     if (!valid || busy) return;
@@ -85,9 +85,12 @@ export default function EditProfileScreen() {
         label="Telefon"
         icon="phone"
         value={phone}
-        onChangeText={setPhone}
+        onChangeText={(text) => setPhone(formatPhone(text))}
+        error={isPhone(phone) ? null : "+90'dan sonra 10 haneli numara girin."}
         keyboardType="phone-pad"
         autoComplete="tel"
+        // "+90 555 123 45 67"; the formatting already stops at 10 digits.
+        maxLength={17}
         placeholder="+90 5xx xxx xx xx"
       />
       {serverError && (

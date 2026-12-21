@@ -81,6 +81,8 @@ export const Brand = {
   onBrand: '#FFFFFF',
   /** Near-black for drawn objects such as the saved payment cards. */
   ink: '#232327',
+  /** The driver's dot on the map: the blue every maps app uses, so it reads at a glance. */
+  userLocation: '#1A73E8',
 } as const;
 
 /** Solid brand fill for the one main button of a screen. */

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using EVCharge.Core.Common;
 using EVCharge.Core.Auth;
 
 namespace EVCharge.Core.Accounts;
@@ -14,8 +15,8 @@ public sealed record UpdateProfileRequest
     [StringLength(254, ErrorMessage = "E-posta adresi çok uzun.")]
     public string Email { get; init; } = string.Empty;
 
-    [Phone(ErrorMessage = "Geçerli bir telefon numarası girin.")]
-    [StringLength(20, ErrorMessage = "Telefon numarası çok uzun.")]
+    [StringLength(20, ErrorMessage = PhoneNumbers.InvalidMessage)]
+    [TurkishPhone]
     public string? Phone { get; init; }
 }
 

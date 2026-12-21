@@ -18,8 +18,7 @@ import {
   stationPrice,
   type Connector,
 } from '@/constants/stations';
-import { bookHref } from '@/constants/routes';
-import { openDirections } from '@/constants/directions';
+import { bookHref, directionsHref } from '@/constants/routes';
 import { useStationDetail, useStations } from '@/hooks/use-stations';
 import { useTheme } from '@/hooks/use-theme';
 import { useToast } from '@/hooks/use-toast';
@@ -165,7 +164,7 @@ export default function StationScreen() {
           variant="outline"
           label="Yol tarifi al"
           icon="directions"
-          onPress={() => openDirections(station)}
+          onPress={() => router.push(directionsHref(station.id))}
           style={styles.directions}
         />
       </Card>

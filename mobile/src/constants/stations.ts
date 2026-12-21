@@ -10,6 +10,8 @@ export type Station = {
   name: string;
   /** "2,4 km", or null when the phone's position is not known. */
   distance: string | null;
+  /** The same in km, for sorting nearest first. */
+  distanceKm: number | null;
   address: string;
   coordinate: { latitude: number; longitude: number };
   /** Highest output among the station's sockets. */
@@ -46,7 +48,7 @@ export const SOCKET_CURRENT: Record<Socket, 'AC' | 'DC'> = {
   chademo: 'DC',
 };
 
-const formatDistance = (km: number | null) =>
+export const formatDistance = (km: number | null) =>
   km === null
     ? null
     : km < 1
@@ -62,6 +64,7 @@ export function toStation(dto: StationSummaryDto): Station {
     id: dto.id,
     name: dto.name,
     distance: formatDistance(dto.distanceKm),
+    distanceKm: dto.distanceKm,
     address: dto.address,
     coordinate: { latitude: dto.latitude, longitude: dto.longitude },
     powerKw: dto.maxPowerKw,
@@ -82,6 +85,7 @@ export function toStationDetail(dto: StationDetailDto): StationDetail {
     id: dto.id,
     name: dto.name,
     distance: formatDistance(dto.distanceKm),
+    distanceKm: dto.distanceKm,
     address: dto.address,
     city: dto.city,
     coordinate: { latitude: dto.latitude, longitude: dto.longitude },

@@ -77,16 +77,24 @@ public sealed class BookingDriver(HttpClient client, AuthResponse auth, VehicleD
     public async Task<SessionDto> StartOkAsync(int connectorId) =>
         await (await StartAsync(connectorId)).ReadAsync<SessionDto>(HttpStatusCode.Created);
 
-    /// <summary>Starts on the socket, pretends it has run for <paramref name="charged"/>, and stops it.</summary>
+    /// <summary>Starts on the socket, pretends it has run for <paramref name="charged"/>, stops it and pays with the default card.</summary>
     public async Task<SessionDto> ChargeAsync(ApiFactory factory, int connectorId, TimeSpan charged)
     {
         var session = await StartOkAsync(connectorId);
         await factory.BackdateSessionAsync(session.Id, charged);
-        return await StopOkAsync(session.Id);
+        var stopped = await StopOkAsync(session.Id);
+        return stopped.PaymentStatus == SessionPaymentStatus.AwaitingPayment ? await PayOkAsync(session.Id) : stopped;
     }
 
     public async Task<SessionDto> StopOkAsync(int sessionId) =>
         await (await SendAsync(HttpMethod.Post, $"/api/sessions/{sessionId}/stop")).ReadAsync<SessionDto>();
+
+    /// <summary>Pays a stopped session; with no card, the default one.</summary>
+    public Task<HttpResponseMessage> PayAsync(int sessionId, int? cardId = null) =>
+        SendAsync(HttpMethod.Post, $"/api/sessions/{sessionId}/pay", new { cardId });
+
+    public async Task<SessionDto> PayOkAsync(int sessionId, int? cardId = null) =>
+        await (await PayAsync(sessionId, cardId)).ReadAsync<SessionDto>();
 
     public async Task<IReadOnlyList<PaymentDto>> PaymentsAsync() =>
         await (await SendAsync(HttpMethod.Get, "/api/payments")).ReadAsync<List<PaymentDto>>();
@@ -133,6 +141,7 @@ public static class BookingTestData
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var session = await db.ChargingSessions.SingleAsync(s => s.Id == sessionId);
         session.StartedAt -= by;
+        session.EndedAt -= by;
         await db.SaveChangesAsync();
     }
 
