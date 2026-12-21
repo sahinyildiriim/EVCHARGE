@@ -13,13 +13,14 @@ import {
   formatDateTime,
   formatDay,
   formatIsoDate,
+  formatTime,
   formatWeekday,
   startOfDay,
 } from '@/constants/format';
 import { formatMoney, SOCKET_CURRENT, SOCKET_LABELS, stationPrice } from '@/constants/stations';
 import { stationHref } from '@/constants/routes';
 import { useAccount } from '@/hooks/use-account';
-import { useAppointments } from '@/hooks/use-appointments';
+import { arrivalWindow, useAppointments } from '@/hooks/use-appointments';
 import { useResource } from '@/hooks/use-resource';
 import { useStationDetail } from '@/hooks/use-stations';
 import { useTheme } from '@/hooks/use-theme';
@@ -30,7 +31,10 @@ import type { BusyInterval, StationSchedule } from '@/lib/api/types';
 
 /** Bookings open up to a week ahead (Booking:MaxAdvanceDays on the server). */
 const DAYS = Array.from({ length: 7 }, (_, offset) => startOfDay(offset));
-const HOURS = Array.from({ length: 15 }, (_, i) => 8 + i);
+/** Stations are open around the clock, so every hour of the day can be booked. */
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+/** Starts are multiples of Booking:SlotMinutes (15) on the server. */
+const MINUTES = [0, 15, 30, 45];
 const DURATIONS = [30, 45, 60, 90];
 /** Booking:ReservationFee on the server. */
 const RESERVATION_FEE = 25;
@@ -55,9 +59,11 @@ export default function BookScreen() {
   const { cards, defaultCardId } = useAccount();
   const { addAppointment } = useAppointments();
   const showToast = useToast();
+  const theme = useTheme();
 
   const [dayIndex, setDayIndex] = useState(0);
   const [hour, setHour] = useState<number | null>(null);
+  const [minute, setMinute] = useState<number | null>(null);
   const [connectorId, setConnectorId] = useState<number | null>(null);
   const [vehicleId, setVehicleId] = useState(defaultVehicleId);
   const [duration, setDuration] = useState(45);
@@ -66,6 +72,10 @@ export default function BookScreen() {
   const [now] = useState(Date.now);
   const day = DAYS[dayIndex];
   const { schedule, error: scheduleError } = useSchedule(stationId, day);
+  // A late booking runs past midnight, into the next day's bookings.
+  const nextDay = new Date(day);
+  nextDay.setDate(nextDay.getDate() + 1);
+  const { schedule: nextSchedule } = useSchedule(stationId, nextDay);
 
   if (!station) {
     return (
@@ -89,22 +99,35 @@ export default function BookScreen() {
   const fitting = bookable.filter((c) => !vehicle || vehicle.connectorTypes.includes(c.type));
   const connector =
     bookable.find((c) => c.id === connectorId) ?? fitting[0] ?? bookable[0] ?? undefined;
-  const busyTimes = schedule?.connectors.find((c) => c.connectorId === connector?.id)?.busy ?? [];
+  const busyOn = (s: StationSchedule | null) =>
+    s?.connectors.find((c) => c.connectorId === connector?.id)?.busy ?? [];
+  const busyTimes = [...busyOn(schedule), ...busyOn(nextSchedule)];
 
-  const slotStart = (h: number) => {
+  const slotStart = (h: number, m: number) => {
     const start = new Date(day);
-    start.setHours(h);
+    start.setHours(h, m);
     return start.getTime();
   };
-  const isTaken = (h: number) => {
-    const start = slotStart(h);
+  const isTaken = (h: number, m: number) => {
+    const start = slotStart(h, m);
     return start <= now || overlaps(busyTimes, start, start + duration * 60_000);
   };
+  const hourFull = (h: number) => MINUTES.every((m) => isTaken(h, m));
   // A slot picked before the socket or the length changed may no longer be free.
-  const chosenHour = hour !== null && schedule && !isTaken(hour) ? hour : null;
+  const chosenStart =
+    hour !== null && minute !== null && schedule && !isTaken(hour, minute)
+      ? slotStart(hour, minute)
+      : null;
+  const arrival = chosenStart === null ? null : arrivalWindow(chosenStart);
   const card = cards.find((c) => c.id === defaultCardId);
   const ready =
-    chosenHour !== null && connector !== undefined && vehicle !== undefined && card !== undefined;
+    chosenStart !== null && connector !== undefined && vehicle !== undefined && card !== undefined;
+
+  const pickHour = (h: number) => {
+    setHour(h);
+    // The first free quarter, so one tap is enough for the usual case.
+    setMinute(MINUTES.find((m) => !isTaken(h, m)) ?? null);
+  };
 
   // Energy the socket can deliver in the booked time, capped by the battery.
   const kwh =
@@ -118,7 +141,7 @@ export default function BookScreen() {
     if (!ready || busy) return;
     setBusy(true);
     try {
-      const start = slotStart(chosenHour);
+      const start = chosenStart;
       await addAppointment({
         connectorId: connector.id,
         vehicleId: vehicle.id,
@@ -181,6 +204,7 @@ export default function BookScreen() {
               onPress={() => {
                 setDayIndex(index);
                 setHour(null);
+                setMinute(null);
               }}
               style={styles.day}>
               <ThemedText
@@ -230,19 +254,43 @@ export default function BookScreen() {
         {schedule && (
           <View style={styles.hours}>
             {HOURS.map((h) => {
-              const disabled = isTaken(h);
+              const disabled = hourFull(h);
+              const selected = h === hour;
               return (
                 <Choice
                   key={h}
-                  selected={h === chosenHour}
+                  selected={selected}
                   disabled={disabled}
-                  onPress={() => setHour(h)}
+                  onPress={() => pickHour(h)}
                   style={styles.hour}>
                   <ThemedText
                     type="monoMd"
-                    themeColor={h === chosenHour ? 'surfaceLowest' : 'onSurface'}
+                    themeColor={selected ? 'surfaceLowest' : 'onSurface'}
                     style={disabled && styles.struck}>
                     {String(h).padStart(2, '0')}:00
+                  </ThemedText>
+                </Choice>
+              );
+            })}
+          </View>
+        )}
+        {schedule && hour !== null && (
+          <View style={styles.minutes}>
+            {MINUTES.map((m) => {
+              const disabled = isTaken(hour, m);
+              const selected = m === minute && !disabled;
+              return (
+                <Choice
+                  key={m}
+                  selected={selected}
+                  disabled={disabled}
+                  onPress={() => setMinute(m)}
+                  style={styles.minute}>
+                  <ThemedText
+                    type="monoMd"
+                    themeColor={selected ? 'surfaceLowest' : 'onSurface'}
+                    style={disabled && styles.struck}>
+                    {formatTime(new Date(slotStart(hour, m)))}
                   </ThemedText>
                 </Choice>
               );
@@ -252,6 +300,21 @@ export default function BookScreen() {
         <ThemedText type="bodySm" themeColor="onSurfaceVariant">
           Üstü çizili saatler dolu ya da geçmiş.
         </ThemedText>
+        {arrival && chosenStart !== null && (
+          <View style={[styles.window, { backgroundColor: theme.fill }]}>
+            <ThemedText type="labelLg" themeColor="primary">
+              Varış aralığı: {formatTime(new Date(Math.max(arrival.from, now)))} –{' '}
+              {formatTime(new Date(arrival.until))}
+            </ThemedText>
+            <ThemedText type="bodySm" themeColor="onSurfaceVariant">
+              Bu aralıkta istasyona gelip şarjı başlatabilirsiniz. Saat{' '}
+              {formatTime(new Date(arrival.until))} itibarıyla başlatılmamış randevular düşer ve
+              rezervasyon ücreti iade edilmez. Bitiş saati (
+              {formatTime(new Date(chosenStart + duration * 60_000))}) değişmez; geç başlarsanız
+              şarj süresi kısalır.
+            </ThemedText>
+          </View>
+        )}
       </Section>
 
       <Section title="Araç">
@@ -400,6 +463,19 @@ const styles = StyleSheet.create({
   hour: {
     width: 72,
     paddingVertical: 10,
+  },
+  minutes: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  minute: {
+    flex: 1,
+    paddingVertical: 10,
+  },
+  window: {
+    gap: 4,
+    padding: 12,
+    borderRadius: 14,
   },
   duration: {
     paddingHorizontal: 16,

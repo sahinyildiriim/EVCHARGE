@@ -15,6 +15,8 @@ export type Appointment = {
   id: number;
   stationId: number;
   stationName: string;
+  connectorId: number;
+  vehicleId: number | null;
   vehicleName: string;
   socket: Socket;
   powerKw: number;
@@ -33,6 +35,8 @@ const toAppointment = (dto: AppointmentDto): Appointment => {
     id: dto.id,
     stationId: dto.stationId,
     stationName: dto.stationName,
+    connectorId: dto.connectorId,
+    vehicleId: dto.vehicleId,
     vehicleName: dto.vehicleName,
     socket: dto.connectorType,
     powerKw: dto.connectorPowerKw,
@@ -56,6 +60,24 @@ type AppointmentsContextValue = {
 };
 
 const AppointmentsContext = createContext<AppointmentsContextValue | null>(null);
+
+/** Booking:EarlyStartMinutes and Booking:NoShowGraceMinutes on the server. */
+const EARLY_START_MS = 10 * 60_000;
+const NO_SHOW_GRACE_MS = 15 * 60_000;
+
+/**
+ * When the driver may arrive and start charging for an appointment starting at `start`: from
+ * 10 min before to 15 min after. Not started by `until`, the appointment counts as a no-show.
+ */
+export function arrivalWindow(start: number) {
+  return { from: start - EARLY_START_MS, until: start + NO_SHOW_GRACE_MS };
+}
+
+/** Whether charging can start from this appointment now, i.e. now is in its arrival window. */
+export function canStartCharging(appointment: Appointment, now = Date.now()) {
+  const { from, until } = arrivalWindow(appointment.start);
+  return appointment.status === 'confirmed' && now >= from && now < until;
+}
 
 /** A confirmed appointment that has not ended yet. */
 export function isUpcoming(appointment: Appointment, now = Date.now()) {

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChargingBanner } from '@/components/charging-banner';
 import { IconButton } from '@/components/icon-button';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, MinTouch } from '@/constants/theme';
@@ -16,11 +17,20 @@ type StackScreenProps = {
   footer?: ReactNode;
   /** Shown at the right of the top bar, e.g. an IconButton. */
   action?: ReactNode;
+  /** The charging screen itself leaves out the "Şarj ediliyor" strip. */
+  hideChargingBanner?: boolean;
   children: ReactNode;
 };
 
 /** Screen pushed above the tabs: a top bar with a back button, then scrolling content. */
-export function StackScreen({ title, backHref, footer, action, children }: StackScreenProps) {
+export function StackScreen({
+  title,
+  backHref,
+  footer,
+  action,
+  hideChargingBanner,
+  children,
+}: StackScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const border = `${theme.outlineVariant}66`;
@@ -54,6 +64,7 @@ export function StackScreen({ title, backHref, footer, action, children }: Stack
           styles.content,
           { paddingBottom: footer ? 24 : insets.bottom + 24 },
         ]}>
+        {!hideChargingBanner && <ChargingBanner />}
         {children}
       </ScrollView>
 

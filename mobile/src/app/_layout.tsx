@@ -11,7 +11,9 @@ import { AccountProvider } from '@/hooks/use-account';
 import { AppearanceProvider } from '@/hooks/use-appearance';
 import { AppointmentsProvider } from '@/hooks/use-appointments';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
+import { ChargingProvider } from '@/hooks/use-charging';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { LocationProvider } from '@/hooks/use-location';
 import { StationFiltersProvider } from '@/hooks/use-station-filters';
 import { StationsProvider } from '@/hooks/use-stations';
 import { ToastProvider } from '@/hooks/use-toast';
@@ -62,17 +64,21 @@ function App() {
       <AnimatedSplashOverlay />
       <AuthProvider>
         <AccountProvider>
-          <StationsProvider>
-            <VehiclesProvider>
-              <AppointmentsProvider>
-                <StationFiltersProvider>
-                  <ToastProvider>
-                    <Routes />
-                  </ToastProvider>
-                </StationFiltersProvider>
-              </AppointmentsProvider>
-            </VehiclesProvider>
-          </StationsProvider>
+          <LocationProvider>
+            <StationsProvider>
+              <VehiclesProvider>
+                <AppointmentsProvider>
+                  <ChargingProvider>
+                    <StationFiltersProvider>
+                      <ToastProvider>
+                        <Routes />
+                      </ToastProvider>
+                    </StationFiltersProvider>
+                  </ChargingProvider>
+                </AppointmentsProvider>
+              </VehiclesProvider>
+            </StationsProvider>
+          </LocationProvider>
         </AccountProvider>
       </AuthProvider>
     </ThemeProvider>
@@ -112,6 +118,8 @@ function Routes() {
         />
         <Stack.Screen name="station/[id]" />
         <Stack.Screen name="book/[id]" />
+        <Stack.Screen name="charging/[id]" />
+        <Stack.Screen name="charging-history" />
         <Stack.Screen name="add-vehicle" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="change-password" />

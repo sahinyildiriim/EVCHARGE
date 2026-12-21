@@ -28,6 +28,37 @@ public sealed class AccountTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await _client.LoginAsync(newEmail)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("05551234567")]
+    [InlineData("5551234567")]
+    [InlineData("+90(555)123-45-67")]
+    public async Task Profile_update_stores_the_phone_in_one_form(string typed)
+    {
+        var auth = await _client.RegisterAsync();
+
+        var updated = await (await _client.SendAsync(Authed(HttpMethod.Put, "/api/me", auth.AccessToken,
+            new { fullName = "Ad", email = auth.User.Email, phone = typed }))).ReadAsync<UserProfile>();
+
+        Assert.Equal("+90 555 123 45 67", updated.Phone);
+    }
+
+    [Theory]
+    [InlineData("+90 555 123 45 678")] // one digit too many
+    [InlineData("555 123 45")] // too few
+    [InlineData("+1 555 123 4567")] // not a Turkish number
+    [InlineData("5551234567123456789")]
+    [InlineData("0555abc1234")]
+    public async Task Profile_update_refuses_a_phone_that_is_not_ten_digits(string typed)
+    {
+        var auth = await _client.RegisterAsync();
+
+        var response = await _client.SendAsync(Authed(HttpMethod.Put, "/api/me", auth.AccessToken,
+            new { fullName = "Ad", email = auth.User.Email, phone = typed }));
+
+        var problem = await response.ProblemAsync(HttpStatusCode.BadRequest, "validation_failed");
+        Assert.True(problem.GetProperty("errors").TryGetProperty("phone", out _));
+    }
+
     [Fact]
     public async Task Profile_update_refuses_another_users_email()
     {

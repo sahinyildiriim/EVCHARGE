@@ -1,7 +1,8 @@
 import { createContext, use, useState, type ReactNode } from 'react';
 
-import { toStation, toStationDetail, type Station } from '@/constants/stations';
+import { formatDistance, toStation, toStationDetail, type Station } from '@/constants/stations';
 import { useAuth } from '@/hooks/use-auth';
+import { distanceKm, useLocation, type Coordinate } from '@/hooks/use-location';
 import { useResource } from '@/hooks/use-resource';
 import { ApiError, del, get, put, query } from '@/lib/api/client';
 import type { Page, StationDetailDto, StationSummaryDto } from '@/lib/api/types';
@@ -25,6 +26,13 @@ const NO_CHANGES = new Map<number, boolean>();
 
 const StationsContext = createContext<StationsContextValue | null>(null);
 
+/** The station with its distance from the phone, worked out here so moving needs no reload. */
+function withDistance<T extends Station>(station: T, position: Coordinate | null): T {
+  if (!position) return station;
+  const km = distanceKm(position, station.coordinate);
+  return { ...station, distanceKm: km, distance: formatDistance(km) };
+}
+
 async function fetchAllStations() {
   const all: StationSummaryDto[] = [];
   for (let page = 1; ; page++) {
@@ -37,11 +45,12 @@ async function fetchAllStations() {
 }
 
 /**
- * Every station, loaded once after sign-in. The list and the map filter it on the phone, so
- * changing a filter is instant.
+ * Every station, loaded once after sign-in, nearest first when the phone's position is known.
+ * The list and the map filter it on the phone, so changing a filter is instant.
  */
 export function StationsProvider({ children }: { children: ReactNode }) {
   const userId = useAuth().user?.id ?? null;
+  const { position } = useLocation();
   const resource = useResource(userId, async () => (await fetchAllStations()).map(toStation));
   const stations = resource.data ?? [];
   const { loading, error, reload } = resource;
@@ -55,10 +64,10 @@ export function StationsProvider({ children }: { children: ReactNode }) {
   const isFavorite = (id: number, fallback = false) =>
     favorites.get(id) ?? stations.find((s) => s.id === id)?.favorite ?? fallback;
 
-  const merged = stations.map((station) => ({
-    ...station,
-    favorite: favorites.get(station.id) ?? station.favorite,
-  }));
+  const merged = stations.map((station) =>
+    withDistance({ ...station, favorite: favorites.get(station.id) ?? station.favorite }, position),
+  );
+  if (position) merged.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
 
   const setFavorite = (id: number, value: boolean) =>
     setChanged((current) => ({
@@ -99,6 +108,7 @@ export function useStations() {
 /** One station with its sockets, fresh from the API; the favourite follows the shared state. */
 export function useStationDetail(id: number) {
   const { isFavorite } = useStations();
+  const { position } = useLocation();
   const valid = Number.isInteger(id) && id > 0;
   const resource = useResource(valid ? `station:${id}` : null, async () => {
     try {
@@ -110,7 +120,8 @@ export function useStationDetail(id: number) {
     }
   });
   const detail = resource.data ?? null;
-  const station = detail && { ...detail, favorite: isFavorite(detail.id, detail.favorite) };
+  const station =
+    detail && withDistance({ ...detail, favorite: isFavorite(detail.id, detail.favorite) }, position);
   return {
     station,
     loading: resource.loading,

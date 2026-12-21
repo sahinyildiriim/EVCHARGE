@@ -227,3 +227,34 @@ export type ChargingStatistics = {
   averagePricePerKwh: number | null;
   totalDiscount: number;
 };
+
+export type SessionStatus = 'active' | 'completed';
+/** `awaitingPayment`: stopped, waiting for the driver to pay with a card of their choice. */
+export type SessionPaymentStatus = 'pending' | 'paid' | 'failed' | 'awaitingPayment';
+
+export type SessionDto = {
+  id: number;
+  stationId: number;
+  stationName: string;
+  connectorId: number;
+  connectorType: ConnectorType;
+  appointmentId: number | null;
+  vehicleName: string;
+  powerKw: number;
+  pricePerKwh: number;
+  startedAt: string;
+  endedAt: string | null;
+  status: SessionStatus;
+  /** So far while active, in total once completed. */
+  energyKwh: number;
+  /** So far while active; what was charged (after any discount) once completed. */
+  amount: number;
+  discountAmount: number;
+  campaignCode: string | null;
+  paymentStatus: SessionPaymentStatus;
+  /** Held on the card at the start: the most the session can cost. */
+  holdAmount: number;
+  estimatedFullAt: string | null;
+};
+
+export type StartSessionRequest = { connectorId: number; vehicleId: number; cardId?: number };

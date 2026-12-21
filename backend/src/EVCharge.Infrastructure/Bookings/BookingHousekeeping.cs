@@ -35,17 +35,21 @@ public sealed class BookingHousekeeping(
             }
         }
 
-        // Completed but not paid, e.g. the API stopped between the two steps.
+        // Completed but not paid: the API stopped between the two steps, or the driver did not
+        // pay within the payment window and the amount comes out of the hold.
         var settleBefore = now.AddMinutes(-1);
+        var windowClosedBefore = now.AddMinutes(-options.Value.PaymentWindowMinutes);
         var pending = await db.ChargingSessions.AsNoTracking()
-            .Where(s => s.Status == ChargingSessionStatus.Completed && s.PaymentStatus == SessionPaymentStatus.Pending
-                && s.EndedAt < settleBefore)
+            .Where(s => s.Status == ChargingSessionStatus.Completed
+                && ((s.PaymentStatus == SessionPaymentStatus.Pending && s.EndedAt < settleBefore)
+                    || ((s.PaymentStatus == SessionPaymentStatus.AwaitingPayment || s.PaymentStatus == SessionPaymentStatus.Failed)
+                        && s.HoldStatus == HoldStatus.Held && s.EndedAt <= windowClosedBefore)))
             .Select(s => new { s.Id, s.UserId })
             .ToListAsync(ct);
         var settled = 0;
         foreach (var session in pending)
         {
-            if (await sessions.SettleIfPendingAsync(session.UserId, session.Id, ct))
+            if (await sessions.SettleIfUnpaidAsync(session.UserId, session.Id, ct))
             {
                 settled++;
             }

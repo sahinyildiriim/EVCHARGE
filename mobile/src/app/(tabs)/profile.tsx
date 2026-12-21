@@ -29,6 +29,7 @@ const SECTIONS: { title: string; items: Shortcut[] }[] = [
     title: 'Etkinlik',
     items: [
       { icon: 'calendar_month', label: 'Randevularım', href: '/appointments' },
+      { icon: 'history', label: 'Şarj geçmişi', href: '/charging-history' },
       { icon: 'monitoring', label: 'Şarj istatistikleri', href: '/statistics' },
       { icon: 'local_offer', label: 'Kampanyalar', href: '/campaigns' },
       { icon: 'groups', label: 'Topluluklar', href: '/communities' },

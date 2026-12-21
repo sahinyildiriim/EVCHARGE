@@ -10,3 +10,9 @@ export const bookHref = (id: number): Href => ({
   pathname: '/book/[id]',
   params: { id: String(id) },
 });
+
+/** The map, showing the driving route to the station. */
+export const directionsHref = (id: number): Href => ({
+  pathname: '/map',
+  params: { route: String(id) },
+});

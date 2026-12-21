@@ -38,7 +38,7 @@ public sealed class AccountService(
         user.FullName = request.FullName.Trim();
         user.Email = emailAddress;
         user.UserName = emailAddress;
-        user.PhoneNumber = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+        user.PhoneNumber = PhoneNumbers.Normalize(request.Phone);
 
         // UpdateAsync normalizes the e-mail and user name and checks they are still unique.
         IdentityCheck.ThrowIfFailed(await users.UpdateAsync(user), "email");

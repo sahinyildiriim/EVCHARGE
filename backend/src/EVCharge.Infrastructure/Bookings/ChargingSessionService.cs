@@ -15,7 +15,9 @@ namespace EVCharge.Infrastructure.Bookings;
 /// <summary>
 /// Simulated charging: nothing talks to a charger. The energy is the elapsed time at the agreed
 /// power, capped at the battery. Starting holds the most the charge can cost on the card
-/// (pre-authorisation); stopping takes the real amount from that hold and releases the rest.
+/// (pre-authorisation). Stopping works out the real amount and the session awaits payment: the
+/// driver pays with a card of their choice, or after Booking:PaymentWindowMinutes the amount is
+/// taken from the hold and the rest released.
 /// </summary>
 public sealed class ChargingSessionService(
     AppDbContext db,
@@ -73,6 +75,13 @@ public sealed class ChargingSessionService(
         // ...otherwise a walk-in, which must not run into someone's booking.
         if (appointment is null)
         {
+            if (!Rules.AllowWalkIn)
+            {
+                throw new ConflictException("appointment_required",
+                    "Şarj için bu sokete randevu almalısınız. Randevunuz varsa başlangıçtan en fazla "
+                    + $"{Rules.EarlyStartMinutes} dakika önce şarjı başlatabilirsiniz.");
+            }
+
             var freeUntil = now.AddMinutes(Rules.WalkInFreeMinutes);
             if (await db.Appointments.AnyAsync(a => a.ConnectorId == connector.Id
                     && a.Status == AppointmentStatus.Confirmed && a.StartsAt < freeUntil && a.EndsAt > now, ct))
@@ -162,7 +171,7 @@ public sealed class ChargingSessionService(
             await transaction.CommitAsync(ct);
         }
 
-        await SettleAsync(session, ct);
+        await SettleIfFreeAsync(session, ct);
         return ToDto(session, clock.GetUtcNow());
     }
 
@@ -183,21 +192,22 @@ public sealed class ChargingSessionService(
             await transaction.CommitAsync(ct);
         }
 
-        await SettleAsync(session, ct);
+        await SettleIfFreeAsync(session, ct);
         logger.LogInformation("Session {SessionId} stopped automatically", session.Id);
         return true;
     }
 
     /// <summary>
-    /// Finishes the payment of a completed session that was interrupted between completing and
-    /// paying (e.g. the API restarted). False when there is nothing to settle.
+    /// Takes the payment of a completed session nobody paid: one interrupted between completing
+    /// and paying (e.g. the API restarted), or one the driver left unpaid past the payment window,
+    /// which is taken from its hold. False when there is nothing to settle (yet).
     /// </summary>
-    internal async Task<bool> SettleIfPendingAsync(Guid userId, int sessionId, CancellationToken ct)
+    internal async Task<bool> SettleIfUnpaidAsync(Guid userId, int sessionId, CancellationToken ct)
     {
         await using var transaction = await db.BeginLockedAsync("bookings", userId, ct);
         var session = await db.ChargingSessions.Include(s => s.Station)
             .SingleOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, ct);
-        if (session is not { Status: ChargingSessionStatus.Completed, PaymentStatus: SessionPaymentStatus.Pending })
+        if (session is not { Status: ChargingSessionStatus.Completed } || !SettlesOnItsOwn(session, clock.GetUtcNow()))
         {
             return false;
         }
@@ -207,30 +217,53 @@ public sealed class ChargingSessionService(
         return true;
     }
 
-    public async Task<SessionDto> RetryPaymentAsync(Guid userId, int sessionId, int? cardId, CancellationToken ct)
+    /// <summary>Whether housekeeping should take the payment of this completed session now.</summary>
+    private bool SettlesOnItsOwn(ChargingSession session, DateTimeOffset now) => session.PaymentStatus switch
+    {
+        SessionPaymentStatus.Pending => true,
+        // Unpaid, or a card the driver picked was declined, but the hold is still there.
+        SessionPaymentStatus.AwaitingPayment or SessionPaymentStatus.Failed =>
+            session.HoldStatus == HoldStatus.Held
+            && session.EndedAt <= now.AddMinutes(-Rules.PaymentWindowMinutes),
+        _ => false,
+    };
+
+    public async Task<SessionDto> PayAsync(Guid userId, int sessionId, int? cardId, CancellationToken ct)
     {
         var card = await payments.ResolveCardAsync(userId, cardId, ct);
 
         await using var transaction = await db.BeginLockedAsync("bookings", userId, ct);
         var session = await FindAsync(userId, sessionId, ct);
-        if (session.Status != ChargingSessionStatus.Completed || session.PaymentStatus != SessionPaymentStatus.Failed)
+        if (session.Status != ChargingSessionStatus.Completed
+            || session.PaymentStatus is not (SessionPaymentStatus.AwaitingPayment or SessionPaymentStatus.Failed))
         {
             throw new ConflictException("nothing_to_pay", "Bu şarj için bekleyen bir ödeme yok.");
         }
 
-        session.CardId = card.Id;
-        await ChargeAsync(session, card, ct);
-
-        // Paid another way: the hold that could not be captured must not stay on the card.
-        if (session.PaymentStatus == SessionPaymentStatus.Paid
-            && session.HoldStatus == HoldStatus.CaptureFailed
-            && session.HoldReference is { } reference
-            && await payments.ReleaseAsync(reference, ct))
+        if (session.HoldStatus == HoldStatus.Held && session.CardId == card.Id)
         {
-            session.HoldStatus = HoldStatus.Released;
+            // The card the charge started with: the amount comes out of its hold.
+            await SettleAsync(session, ct);
+        }
+        else
+        {
+            await ChargeAsync(session, card, ct);
+            if (session.PaymentStatus == SessionPaymentStatus.Paid)
+            {
+                session.CardId = card.Id;
+
+                // Paid another way: the hold must not stay on the first card.
+                if ((session.HoldStatus is HoldStatus.Held or HoldStatus.CaptureFailed)
+                    && session.HoldReference is { } reference
+                    && await payments.ReleaseAsync(reference, ct))
+                {
+                    session.HoldStatus = HoldStatus.Released;
+                }
+            }
+
+            await db.SaveChangesAsync(ct);
         }
 
-        await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return ToDto(session, clock.GetUtcNow());
     }
@@ -271,14 +304,24 @@ public sealed class ChargingSessionService(
         session.DiscountAmount = discount;
         session.CampaignCode = code;
         session.Amount = session.GrossAmount - discount;
-        session.PaymentStatus = SessionPaymentStatus.Pending;
+        // Nothing to pay is settled at once; otherwise the driver picks the card and pays.
+        session.PaymentStatus = session.Amount == 0 ? SessionPaymentStatus.Pending : SessionPaymentStatus.AwaitingPayment;
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Closes a session that cost nothing: the hold is released and it counts as paid.</summary>
+    private async Task SettleIfFreeAsync(ChargingSession session, CancellationToken ct)
+    {
+        if (session.PaymentStatus == SessionPaymentStatus.Pending)
+        {
+            await SettleAsync(session, ct);
+        }
     }
 
     /// <summary>
     /// Takes the amount of a completed session: from the hold when there is one (the rest is
     /// released), otherwise from the card. Runs after the completion is saved, so a failure here
-    /// leaves the session "pending" for housekeeping to settle rather than undoing the stop.
+    /// leaves the session unpaid for housekeeping to settle rather than undoing the stop.
     /// </summary>
     private async Task SettleAsync(ChargingSession session, CancellationToken ct)
     {

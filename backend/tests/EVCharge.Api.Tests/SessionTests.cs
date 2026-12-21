@@ -14,7 +14,7 @@ public sealed class SessionTests(ApiFactory factory)
     private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
-    public async Task A_walk_in_charge_is_billed_for_the_energy_when_stopped()
+    public async Task A_walk_in_charge_is_billed_for_the_energy_once_the_driver_pays()
     {
         // 120 kW CCS2 at 10 ₺/kWh; the car takes up to 170 kW DC, so it charges at 120 kW.
         var socket = await factory.AddSocketAsync(ConnectorType.Ccs2, 120, price: 10m);
@@ -38,14 +38,19 @@ public sealed class SessionTests(ApiFactory factory)
 
         var stopped = await driver.StopOkAsync(started.Id);
 
-        Assert.Equal((ChargingSessionStatus.Completed, SessionPaymentStatus.Paid), (stopped.Status, stopped.PaymentStatus));
+        // Stopping only works out the bill; nothing is taken until the driver pays.
+        Assert.Equal((ChargingSessionStatus.Completed, SessionPaymentStatus.AwaitingPayment), (stopped.Status, stopped.PaymentStatus));
         Assert.InRange(stopped.EnergyKwh, 30m, 30.2m);
         Assert.Equal(ChargingMath.Amount(stopped.EnergyKwh, 10m), stopped.Amount);
         Assert.Null(stopped.EstimatedFullAt);
+        Assert.Empty(await driver.PaymentsAsync());
 
+        var paid = await driver.PayOkAsync(started.Id);
+        Assert.Equal(SessionPaymentStatus.Paid, paid.PaymentStatus);
         var payment = Assert.Single(await driver.PaymentsAsync());
         Assert.Equal((PaymentKind.Charging, stopped.Amount, PaymentStatus.Succeeded, stopped.Id),
             (payment.Kind, payment.Amount, payment.Status, payment.SessionId));
+        await (await driver.PayAsync(started.Id)).ProblemAsync(HttpStatusCode.Conflict, "nothing_to_pay");
 
         Assert.Equal(HttpStatusCode.NoContent, (await driver.SendAsync(HttpMethod.Get, "/api/sessions/active")).StatusCode);
         var after = await (await driver.SendAsync(HttpMethod.Get, $"/api/stations/{socket.StationId}")).ReadAsync<StationDetail>();
@@ -68,6 +73,29 @@ public sealed class SessionTests(ApiFactory factory)
         Assert.Equal(appointment.Id, session.AppointmentId);
         var after = await (await driver.SendAsync(HttpMethod.Get, $"/api/appointments/{appointment.Id}")).ReadAsync<AppointmentDto>();
         Assert.Equal(AppointmentStatus.Fulfilled, after.Status);
+    }
+
+    [Fact]
+    public async Task Without_walk_ins_only_a_driver_with_an_appointment_due_can_charge()
+    {
+        // The app's setting: charging needs a booking.
+        using var bookingOnly = factory.WithWebHostBuilder(b => b.UseSetting("Booking:AllowWalkIn", "false"));
+        var client = bookingOnly.CreateClient();
+        var socket = await factory.AddSocketAsync();
+        var driver = await BookingDriver.CreateAsync(client);
+
+        await (await driver.StartAsync(socket.Id)).ProblemAsync(HttpStatusCode.Conflict, "appointment_required");
+
+        // A booking that is not due yet does not help either...
+        var start = Slot(TimeSpan.FromHours(2));
+        var appointment = await driver.BookOkAsync(socket.Id, start);
+        await (await driver.StartAsync(socket.Id)).ProblemAsync(HttpStatusCode.Conflict, "appointment_required");
+
+        // ...but five minutes before it starts, it does.
+        await factory.ShiftAppointmentAsync(appointment.Id, -(start - DateTimeOffset.UtcNow) + TimeSpan.FromMinutes(5));
+        var session = await driver.StartOkAsync(socket.Id);
+        Assert.Equal(appointment.Id, session.AppointmentId);
+        await driver.StopOkAsync(session.Id);
     }
 
     [Fact]
@@ -109,14 +137,77 @@ public sealed class SessionTests(ApiFactory factory)
         var driver = await BookingDriver.CreateAsync(_client);
         var started = await driver.StartOkAsync(socket.Id);
         Assert.Equal(11m, started.PowerKw); // the car's AC limit
-        await factory.BackdateSessionAsync(started.Id, TimeSpan.FromHours(6));
+        // Full after 60/11 ≈ 5.45 hours: a few minutes ago, so the driver can still pay.
+        await factory.BackdateSessionAsync(started.Id, TimeSpan.FromHours(5.5));
 
         await factory.RunHousekeepingAsync();
 
         var session = await (await driver.SendAsync(HttpMethod.Get, $"/api/sessions/{started.Id}")).ReadAsync<SessionDto>();
-        Assert.Equal((ChargingSessionStatus.Completed, 60m, 480m, SessionPaymentStatus.Paid),
+        Assert.Equal((ChargingSessionStatus.Completed, 60m, 480m, SessionPaymentStatus.AwaitingPayment),
             (session.Status, session.EnergyKwh, session.Amount, session.PaymentStatus));
         Assert.Equal(session.StartedAt + TimeSpan.FromHours(60.0 / 11), session.EndedAt!.Value, TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
+    public async Task A_session_left_unpaid_is_taken_from_the_hold_after_the_payment_window()
+    {
+        var socket = await factory.AddSocketAsync(price: 10m);
+        var driver = await BookingDriver.CreateAsync(_client);
+        var started = await driver.StartOkAsync(socket.Id);
+        await factory.BackdateSessionAsync(started.Id, TimeSpan.FromMinutes(10));
+        var stopped = await driver.StopOkAsync(started.Id);
+
+        // Within the window the driver still has time to pay.
+        await factory.RunHousekeepingAsync();
+        Assert.Empty(await driver.PaymentsAsync());
+
+        await factory.BackdateSessionAsync(started.Id, TimeSpan.FromMinutes(31));
+        await factory.RunHousekeepingAsync();
+
+        var session = await (await driver.SendAsync(HttpMethod.Get, $"/api/sessions/{started.Id}")).ReadAsync<SessionDto>();
+        Assert.Equal(SessionPaymentStatus.Paid, session.PaymentStatus);
+        var payment = Assert.Single(await driver.PaymentsAsync());
+        Assert.Equal((PaymentStatus.Succeeded, stopped.Amount), (payment.Status, payment.Amount));
+    }
+
+    [Fact]
+    public async Task The_driver_can_pay_with_another_card_than_the_one_holding()
+    {
+        var socket = await factory.AddSocketAsync(price: 10m);
+        var driver = await BookingDriver.CreateAsync(_client);
+        // iyzico's sandbox card; the hold goes on the default card, which ends in 1111.
+        var other = await (await driver.AddCardAsync("5528790000000008")).ReadAsync<PaymentCardDto>(HttpStatusCode.Created);
+        var started = await driver.StartOkAsync(socket.Id);
+        await factory.BackdateSessionAsync(started.Id, TimeSpan.FromMinutes(10));
+        await driver.StopOkAsync(started.Id);
+
+        var paid = await driver.PayOkAsync(started.Id, other.Id);
+
+        Assert.Equal(SessionPaymentStatus.Paid, paid.PaymentStatus);
+        Assert.Equal("0008", Assert.Single(await driver.PaymentsAsync()).CardLast4);
+        // The hold on the first card was released, so housekeeping has nothing left to take.
+        await factory.BackdateSessionAsync(started.Id, TimeSpan.FromHours(1));
+        await factory.RunHousekeepingAsync();
+        Assert.Single(await driver.PaymentsAsync());
+    }
+
+    [Fact]
+    public async Task A_declined_card_at_payment_can_be_followed_by_another()
+    {
+        var socket = await factory.AddSocketAsync(price: 10m);
+        var driver = await BookingDriver.CreateAsync(_client);
+        var declined = await (await driver.AddCardAsync(DeclinedCard)).ReadAsync<PaymentCardDto>(HttpStatusCode.Created);
+        var started = await driver.StartOkAsync(socket.Id);
+        await factory.BackdateSessionAsync(started.Id, TimeSpan.FromMinutes(10));
+        await driver.StopOkAsync(started.Id);
+
+        var failed = await driver.PayOkAsync(started.Id, declined.Id);
+        Assert.Equal(SessionPaymentStatus.Failed, failed.PaymentStatus);
+
+        var paid = await driver.PayOkAsync(started.Id);
+        Assert.Equal(SessionPaymentStatus.Paid, paid.PaymentStatus);
+        var payments = await driver.PaymentsAsync();
+        Assert.Equal([PaymentStatus.Succeeded, PaymentStatus.Failed], payments.Select(p => p.Status));
     }
 
     [Fact]
@@ -141,20 +232,19 @@ public sealed class SessionTests(ApiFactory factory)
         await factory.BackdateSessionAsync(started.Id, TimeSpan.FromMinutes(10));
 
         var stopped = await driver.StopOkAsync(started.Id);
-        Assert.Equal(SessionPaymentStatus.Failed, stopped.PaymentStatus);
+        var failed = await driver.PayOkAsync(started.Id);
+        Assert.Equal(SessionPaymentStatus.Failed, failed.PaymentStatus);
         Assert.Equal(PaymentStatus.Failed, Assert.Single(await driver.PaymentsAsync()).Status);
 
         var good = await (await driver.AddCardAsync(BookingDriver.GoodCard)).ReadAsync<PaymentCardDto>(HttpStatusCode.Created);
-        var paid = await (await driver.SendAsync(HttpMethod.Post, $"/api/sessions/{started.Id}/pay", new { cardId = good.Id }))
-            .ReadAsync<SessionDto>();
+        var paid = await driver.PayOkAsync(started.Id, good.Id);
 
         Assert.Equal(SessionPaymentStatus.Paid, paid.PaymentStatus);
         var payments = await driver.PaymentsAsync();
         Assert.Equal(2, payments.Count);
         Assert.Equal((PaymentStatus.Succeeded, "1111", stopped.Amount), (payments[0].Status, payments[0].CardLast4, payments[0].Amount));
 
-        await (await driver.SendAsync(HttpMethod.Post, $"/api/sessions/{started.Id}/pay", new { cardId = good.Id }))
-            .ProblemAsync(HttpStatusCode.Conflict, "nothing_to_pay");
+        await (await driver.PayAsync(started.Id, good.Id)).ProblemAsync(HttpStatusCode.Conflict, "nothing_to_pay");
     }
 
     [Fact]
@@ -182,6 +272,11 @@ public sealed class SessionTests(ApiFactory factory)
             .ProblemAsync(HttpStatusCode.Conflict, "open_charging_session");
 
         await driver.StopOkAsync(session.Id);
+        // Stopped but not paid yet: still open.
+        await (await driver.SendAsync(HttpMethod.Delete, "/api/me", new { password = ApiClient.Password }))
+            .ProblemAsync(HttpStatusCode.Conflict, "open_charging_session");
+
+        await driver.PayOkAsync(session.Id);
         Assert.Equal(HttpStatusCode.NoContent,
             (await driver.SendAsync(HttpMethod.Delete, "/api/me", new { password = ApiClient.Password })).StatusCode);
     }
